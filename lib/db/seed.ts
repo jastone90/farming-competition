@@ -2,6 +2,7 @@ import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import * as readline from "readline";
 import * as schema from "./schema";
+import { ensureSchema } from "./migrate";
 
 const COLOR_PALETTE = [
   "#007AFF", "#34C759", "#FF9500", "#FF3B30",
@@ -113,6 +114,8 @@ async function seed() {
       created_at TEXT NOT NULL
     );
   `);
+  // Newer columns/tables (sealed December, Reveal Room) live in one place
+  await ensureSchema(client);
 
   const now = new Date().toISOString();
 

@@ -99,7 +99,10 @@ export default function SettingsPage() {
     setExportingDb(true);
     try {
       const res = await fetch("/api/export/db");
-      if (!res.ok) throw new Error("Export failed");
+      if (!res.ok) {
+        alert((await res.json().catch(() => ({}))).error || "Export failed");
+        return;
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

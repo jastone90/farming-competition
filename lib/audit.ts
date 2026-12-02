@@ -10,9 +10,11 @@ type AuditAction =
   | "pin_change"
   | "user_create"
   | "color_change"
-  | "strava_sync";
+  | "strava_sync"
+  | "reveal_ready"
+  | "season_reveal";
 
-type AuditEntityType = "activity" | "amendment" | "vote" | "user";
+type AuditEntityType = "activity" | "amendment" | "vote" | "user" | "season";
 
 interface LogAuditParams {
   userId: number;

@@ -38,6 +38,8 @@ const SEASON_COLORS: Record<number, string> = {
 
 interface ProfileData {
   user: { id: number; name: string; color: string };
+  /** Sealed December: this farmer's December is hidden from you until the reveal */
+  sealedDecember: boolean;
   allTime: {
     totalPoints: number;
     totalActivities: number;
@@ -65,7 +67,8 @@ interface ProfileData {
     activityCount: number;
     miles: number;
     elevation: number;
-    rank: number;
+    /** null while the season's December is sealed */
+    rank: number | null;
     isChampion: boolean;
   }[];
   cumulativeChart: {
@@ -166,6 +169,11 @@ export default function ProfilePage({
             {user.name[0]}
           </div>
           <h1 className="text-lg font-bold">{user.name}</h1>
+          {data.sealedDecember && (
+            <span className="text-xs text-muted-foreground" title="Everyone's December is revealed together in the Reveal Room">
+              🔒 Shown as of Nov 30
+            </span>
+          )}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <StatBox label="Total Points" value={allTime.totalPoints.toFixed(1)} />
@@ -563,7 +571,8 @@ function RecordCard({
   );
 }
 
-function RankBadge({ rank }: { rank: number }) {
+function RankBadge({ rank }: { rank: number | null }) {
+  if (rank === null) return <span className="text-muted-foreground" title="Sealed until the reveal">🔒</span>;
   if (rank === 1) return <span className="text-amber-600 dark:text-amber-400 font-bold">1st</span>;
   if (rank === 2) return <span className="text-muted-foreground">2nd</span>;
   if (rank === 3) return <span className="text-muted-foreground">3rd</span>;

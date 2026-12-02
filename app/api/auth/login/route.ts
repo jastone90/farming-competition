@@ -6,9 +6,15 @@ export async function POST(request: Request) {
   if (!name || !pin) {
     return NextResponse.json({ error: "Name and PIN required" }, { status: 400 });
   }
-  const user = await login(name, pin);
-  if (!user) {
+  const result = await login(name, pin);
+  if (!result.ok) {
+    if (result.reason === "locked") {
+      return NextResponse.json(
+        { error: `Too many wrong PINs. Try again in ${result.retryAfterMinutes} min.` },
+        { status: 429 }
+      );
+    }
     return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
   }
-  return NextResponse.json({ user });
+  return NextResponse.json({ user: result.user });
 }

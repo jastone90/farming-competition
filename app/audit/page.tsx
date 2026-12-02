@@ -33,6 +33,8 @@ const ACTION_OPTIONS = [
   { value: "user_create", label: "user_create" },
   { value: "color_change", label: "color_change" },
   { value: "strava_sync", label: "strava_sync" },
+  { value: "reveal_ready", label: "reveal_ready" },
+  { value: "season_reveal", label: "season_reveal" },
 ];
 
 function formatDetail(entry: AuditEntry): string {
@@ -54,6 +56,10 @@ function formatDetail(entry: AuditEntry): string {
       return `${m.oldColor} → ${m.newColor}`;
     case "strava_sync":
       return `${m.triggeredBy} | imported ${m.imported ?? 0}, skipped ${m.skipped ?? 0}`;
+    case "reveal_ready":
+      return `${m.season} | ${m.ready ? "ready" : "not ready"}`;
+    case "season_reveal":
+      return `${m.season} | pressed REVEAL`;
     default:
       return JSON.stringify(m);
   }

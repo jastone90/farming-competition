@@ -12,6 +12,9 @@ const navLinks = [
   { href: "/settings", label: "Settings" },
 ];
 
+// The Reveal Room link shows up during December and January
+const revealLink = { href: "/reveal", label: "🔒 Reveal" };
+
 export function Nav() {
   const pathname = usePathname();
   const router = useRouter();
@@ -22,6 +25,12 @@ export function Nav() {
   } | null>(null);
   const [dark, setDark] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [links, setLinks] = useState(navLinks);
+
+  useEffect(() => {
+    const month = new Date().getMonth();
+    if (month === 11 || month === 0) setLinks([...navLinks, revealLink]);
+  }, []);
 
   useEffect(() => {
     const isDark = document.documentElement.classList.contains("dark");
@@ -65,7 +74,7 @@ export function Nav() {
 
         {/* Desktop nav */}
         <div className="hidden md:flex items-center gap-1">
-          {navLinks.map((link) => {
+          {links.map((link) => {
             const active =
               link.href === "/"
                 ? pathname === "/"
@@ -163,7 +172,7 @@ export function Nav() {
       {/* Mobile nav */}
       {mobileOpen && (
         <div className="md:hidden border-t border-border bg-card px-4 py-2">
-          {navLinks.map((link) => {
+          {links.map((link) => {
             const active =
               link.href === "/"
                 ? pathname === "/"

@@ -6,6 +6,7 @@ import { ensureFreshTokens } from "@/lib/strava/token-manager";
 import { mapStravaActivity } from "@/lib/strava/mapper";
 import { scoreActivity, getCurrentEngineVersion } from "@/lib/scoring/engine";
 import { getActiveRulesForSeason } from "@/lib/scoring/active-rules";
+import { getFreezeContext } from "@/lib/freeze";
 
 interface User {
   id: number;
@@ -35,6 +36,7 @@ export async function syncUserActivities(
   }
 
   const engineVersion = await getCurrentEngineVersion();
+  const freeze = await getFreezeContext();
   const rulesCache = new Map();
 
   const now = new Date();
@@ -71,6 +73,13 @@ export async function syncUserActivities(
       if (!mapped) {
         skipped++;
         skippedTypes[sa.type] = (skippedTypes[sa.type] || 0) + 1;
+        continue;
+      }
+
+      // Revealed seasons are locked
+      if (freeze.isRevealed(mapped.season)) {
+        skipped++;
+        skippedTypes["locked season"] = (skippedTypes["locked season"] || 0) + 1;
         continue;
       }
 

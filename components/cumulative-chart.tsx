@@ -21,12 +21,15 @@ interface CumulativeChartProps {
   }[];
   users: { name: string; color: string }[];
   decStartIndex: number;
+  /** Sealed December: other farmers' lines stop at Nov 30 */
+  frozen?: boolean;
 }
 
 export function CumulativeChart({
   data,
   users,
   decStartIndex,
+  frozen = false,
 }: CumulativeChartProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -50,7 +53,7 @@ export function CumulativeChart({
             stroke="var(--border)"
             opacity={0.5}
           />
-          {/* December rest zone */}
+          {/* December rest zone (sealed until the reveal while frozen) */}
           {decStartDate && lastDate && (
             <ReferenceArea
               x1={decStartDate}
@@ -62,7 +65,7 @@ export function CumulativeChart({
               strokeDasharray="4 2"
             >
               <Label
-                value="Rest Month"
+                value={frozen ? "🔒 Sealed until the reveal" : "Rest Month"}
                 position="insideTop"
                 style={{
                   fontSize: 11,

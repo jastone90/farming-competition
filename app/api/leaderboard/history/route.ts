@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { activities, users, seasons } from "@/lib/db/schema";
-import { eq, sql, desc } from "drizzle-orm";
+import { sql, desc } from "drizzle-orm";
+import { getFreezeContext, publiclyVisible } from "@/lib/freeze";
 
 export async function GET() {
+  // Sealed December: everything here is shared, so it only counts public activities,
+  // and a sealed season has no champion or December shamer until the reveal.
+  const ctx = await getFreezeContext();
+
   // Get all seasons
   const allSeasons = await db.select().from(seasons).orderBy(seasons.year);
 
@@ -20,6 +25,7 @@ export async function GET() {
       totalPoints: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("total_points"),
     })
     .from(activities)
+    .where(publiclyVisible())
     .groupBy(activities.userId, activities.season)
     .orderBy(activities.season);
 
@@ -37,6 +43,7 @@ export async function GET() {
 
   // Get champions per season
   const champions = allSeasons.map((s) => {
+    if (ctx.isFrozen(s.year)) return { year: s.year, champion: null, sealed: true };
     const seasonPoints = pointsBySeason.filter((p) => p.season === s.year);
     if (seasonPoints.length === 0) return { year: s.year, champion: null };
     const best = seasonPoints.reduce((a, b) =>
@@ -59,12 +66,13 @@ export async function GET() {
       decPoints: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("dec_points"),
     })
     .from(activities)
-    .where(sql`substr(${activities.activityDate}, 6, 2) = '12'`)
+    .where(sql`substr(${activities.activityDate}, 6, 2) = '12' AND ${publiclyVisible()}`)
     .groupBy(activities.userId, activities.season)
     .orderBy(activities.season);
 
   // Find the biggest December scorer per season
   const shameList = allSeasons.map((s) => {
+    if (ctx.isFrozen(s.year)) return { year: s.year, shamer: null, sealed: true };
     const seasonDec = decemberPoints.filter((p) => p.season === s.year);
     if (seasonDec.length === 0) return { year: s.year, shamer: null };
     const worst = seasonDec.reduce((a, b) =>
@@ -88,6 +96,7 @@ export async function GET() {
       totalPoints: sql<number>`SUM(${activities.modifiedPoints})`.as("total_points"),
     })
     .from(activities)
+    .where(publiclyVisible())
     .groupBy(activities.userId, activities.season)
     .orderBy(desc(sql`total_points`))
     .limit(1)

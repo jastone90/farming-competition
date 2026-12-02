@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { handleStravaEvent } from "@/lib/strava/webhook";
 
+// Sealed December lock: tests control which seasons count as revealed
+const freezeState = vi.hoisted(() => ({ revealed: new Set<number>() }));
+vi.mock("@/lib/freeze", () => ({
+  isSeasonRevealed: async (s: number) => freezeState.revealed.has(s),
+}));
+
 // We need to mock the DB and Strava client since the webhook handler
 // calls them directly. This tests the control flow, not the DB queries.
 
@@ -121,6 +127,54 @@ describe("handleStravaEvent", () => {
     expect(db.delete).toHaveBeenCalled();
     // Should NOT fetch activity from Strava
     expect(getStravaActivity).not.toHaveBeenCalled();
+  });
+
+  it("does not delete an activity from a revealed (locked) season", async () => {
+    freezeState.revealed.add(2026);
+    (db.select as any).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({
+            id: 1,
+            season: 2026,
+            stravaAccessToken: "token",
+            stravaRefreshToken: "refresh",
+            stravaTokenExpiresAt: 999,
+          }),
+        }),
+      }),
+    });
+    (ensureFreshTokens as any).mockResolvedValue("fresh_token");
+
+    await handleStravaEvent({ ...baseEvent, aspect_type: "delete" });
+
+    expect(db.delete).not.toHaveBeenCalled();
+    freezeState.revealed.clear();
+  });
+
+  it("ignores new activities for a revealed (locked) season", async () => {
+    freezeState.revealed.add(2026);
+    (db.select as any).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({
+            id: 1,
+            stravaAccessToken: "token",
+            stravaRefreshToken: "refresh",
+            stravaTokenExpiresAt: 999,
+          }),
+        }),
+      }),
+    });
+    (ensureFreshTokens as any).mockResolvedValue("fresh_token");
+    (getStravaActivity as any).mockResolvedValue({ id: 12345 });
+    (mapStravaActivity as any).mockReturnValue({ stravaActivityId: "12345", activityDate: "2026-12-24", season: 2026 });
+
+    await handleStravaEvent(baseEvent);
+
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(scoreActivity).not.toHaveBeenCalled();
+    freezeState.revealed.clear();
   });
 
   it("skips unsupported activity types (mapper returns null)", async () => {

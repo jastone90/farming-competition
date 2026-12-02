@@ -1,25 +1,40 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { activities, users } from "@/lib/db/schema";
-import { eq, sql, desc } from "drizzle-orm";
+import { and, eq, not, sql, desc } from "drizzle-orm";
+import { getSession } from "@/lib/auth";
+import { frozenThroughDate, getFreezeContext, publiclyVisible } from "@/lib/freeze";
+
+const totals = {
+  totalPoints: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("total_points"),
+  activityCount: sql<number>`COUNT(${activities.id})`.as("activity_count"),
+  totalMiles: sql<number>`COALESCE(SUM(${activities.distanceMiles}), 0)`.as("total_miles"),
+  totalElevation: sql<number>`COALESCE(SUM(${activities.elevationGainFeet}), 0)`.as("total_elevation"),
+};
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const season = parseInt(url.searchParams.get("season") || String(new Date().getFullYear()));
+  const session = await getSession();
+  const ctx = await getFreezeContext();
 
-  // Get total points and miles per user for the season
+  // Standings use only public activities, so during a sealed December everyone
+  // (including the viewer) is ranked on their Nov 30 totals.
   const standings = await db
-    .select({
-      userId: activities.userId,
-      totalPoints: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("total_points"),
-      activityCount: sql<number>`COUNT(${activities.id})`.as("activity_count"),
-      totalMiles: sql<number>`COALESCE(SUM(${activities.distanceMiles}), 0)`.as("total_miles"),
-      totalElevation: sql<number>`COALESCE(SUM(${activities.elevationGainFeet}), 0)`.as("total_elevation"),
-    })
+    .select({ userId: activities.userId, ...totals })
     .from(activities)
-    .where(eq(activities.season, season))
+    .where(and(eq(activities.season, season), publiclyVisible()))
     .groupBy(activities.userId)
     .orderBy(desc(sql`total_points`));
+
+  // The viewer's own hidden December, shown only to them
+  const mySealed = session
+    ? await db
+        .select(totals)
+        .from(activities)
+        .where(and(eq(activities.season, season), eq(activities.userId, session.id), not(publiclyVisible())))
+        .get()
+    : undefined;
 
   // Get all users
   const allUsers = await db
@@ -29,6 +44,7 @@ export async function GET(request: Request) {
   // Merge data
   const leaderboard = allUsers.map((user) => {
     const standing = standings.find((s) => s.userId === user.id);
+    const sealed = user.id === session?.id && mySealed && mySealed.activityCount > 0 ? mySealed : null;
     return {
       userId: user.id,
       name: user.name,
@@ -37,10 +53,15 @@ export async function GET(request: Request) {
       activityCount: standing?.activityCount ?? 0,
       totalMiles: standing?.totalMiles ?? 0,
       totalElevation: standing?.totalElevation ?? 0,
+      ...(sealed ? { sealed } : {}),
     };
   });
 
   leaderboard.sort((a, b) => b.totalPoints - a.totalPoints);
 
-  return NextResponse.json({ season, leaderboard });
+  return NextResponse.json({
+    season,
+    leaderboard,
+    freeze: { active: ctx.isFrozen(season), frozenThrough: frozenThroughDate(season) },
+  });
 }

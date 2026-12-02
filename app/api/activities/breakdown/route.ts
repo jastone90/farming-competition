@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { activities } from "@/lib/db/schema";
 import { sql } from "drizzle-orm";
+import { publiclyVisible } from "@/lib/freeze";
 
 export async function GET() {
   const rows = await db
@@ -16,6 +17,7 @@ export async function GET() {
       totalPoundsLifted: sql<number>`sum(${activities.poundsLifted})`,
     })
     .from(activities)
+    .where(publiclyVisible())
     .groupBy(activities.type, activities.isIndoor)
     .orderBy(sql`sum(${activities.modifiedPoints}) desc`);
 

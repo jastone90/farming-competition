@@ -12,6 +12,7 @@ import { ensureFreshTokens } from "./token-manager";
 import { mapStravaActivity } from "./mapper";
 import { scoreActivity } from "@/lib/scoring/engine";
 import { getActiveRulesForSeason } from "@/lib/scoring/active-rules";
+import { isSeasonRevealed } from "@/lib/freeze";
 
 export async function handleStravaEvent(event: {
   object_type: string;
@@ -34,6 +35,19 @@ export async function handleStravaEvent(event: {
   if (!accessToken) return;
 
   if (event.aspect_type === "delete") {
+    // Revealed seasons are locked
+    const toDelete = await db
+      .select({ season: activities.season })
+      .from(activities)
+      .where(
+        and(
+          eq(activities.stravaActivityId, String(event.object_id)),
+          eq(activities.userId, user.id)
+        )
+      )
+      .get();
+    if (!toDelete || (await isSeasonRevealed(toDelete.season))) return;
+
     await db
       .delete(activities)
       .where(
@@ -53,6 +67,7 @@ export async function handleStravaEvent(event: {
 
   const mapped = mapStravaActivity(stravaActivity);
   if (!mapped) return; // unsupported activity type
+  if (await isSeasonRevealed(mapped.season)) return; // revealed seasons are locked
 
   const activeRules = await getActiveRulesForSeason(mapped.season);
 
