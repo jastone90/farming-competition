@@ -7,8 +7,10 @@ import { scoreActivity, getCurrentEngineVersion } from "@/lib/scoring/engine";
 import { getActiveRulesForSeason } from "@/lib/scoring/active-rules";
 import { getSeasonForDate } from "@/lib/utils/season";
 import { logAudit } from "@/lib/audit";
+import { visibleTo, isSeasonRevealed, seasonLockedMessage } from "@/lib/freeze";
 
 export async function GET(request: Request) {
+  const session = await getSession();
   const url = new URL(request.url);
   const season = url.searchParams.get("season");
   const source = url.searchParams.get("source");
@@ -16,13 +18,14 @@ export async function GET(request: Request) {
   const indoor = url.searchParams.get("indoor");
   const limit = parseInt(url.searchParams.get("limit") || "5000", 10);
 
-  const conditions = [];
+  // Sealed December: other farmers' Dec 1+ activities stay hidden until the reveal
+  const conditions = [visibleTo(session?.id)];
   if (season) conditions.push(eq(activities.season, parseInt(season)));
   if (source) conditions.push(eq(activities.source, source as "strava" | "manual"));
   if (userId) conditions.push(eq(activities.userId, parseInt(userId)));
   if (indoor === "true") conditions.push(eq(activities.isIndoor, true));
 
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
 
   const rows = await db
     .select({
@@ -77,6 +80,10 @@ export async function POST(request: Request) {
 
   // Season = calendar year of the activity date
   const season = getSeasonForDate(activityDate);
+
+  if (await isSeasonRevealed(season)) {
+    return NextResponse.json({ error: seasonLockedMessage(season) }, { status: 403 });
+  }
 
   const activeRules = await getActiveRulesForSeason(season);
 

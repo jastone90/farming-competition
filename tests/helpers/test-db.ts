@@ -20,8 +20,17 @@ const DDL = `
     start_date TEXT NOT NULL,
     end_date TEXT NOT NULL,
     champion_user_id INTEGER REFERENCES users(id),
-    is_active INTEGER NOT NULL DEFAULT 0
+    is_active INTEGER NOT NULL DEFAULT 0,
+    revealed_at TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS reveal_ready (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season INTEGER NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    ready_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS reveal_ready_season_user ON reveal_ready (season, user_id);
 
   CREATE TABLE IF NOT EXISTS activities (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

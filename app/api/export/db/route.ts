@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { hasHiddenActivities } from "@/lib/freeze";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 
@@ -7,6 +8,14 @@ export async function GET() {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  // The raw database file would show everyone's sealed December
+  if (await hasHiddenActivities()) {
+    return NextResponse.json(
+      { error: "Database export is turned off until the season is revealed." },
+      { status: 403 }
+    );
   }
 
   const dbUrl = process.env.DATABASE_URL || "file:./farming.db";

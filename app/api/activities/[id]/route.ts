@@ -4,6 +4,7 @@ import { activities } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
+import { isSeasonRevealed, seasonLockedMessage } from "@/lib/freeze";
 
 export async function DELETE(
   _request: Request,
@@ -30,6 +31,10 @@ export async function DELETE(
   const currentYear = new Date().getFullYear();
   if (activity.season !== currentYear) {
     return NextResponse.json({ error: "Cannot delete activities from past seasons" }, { status: 403 });
+  }
+
+  if (await isSeasonRevealed(activity.season)) {
+    return NextResponse.json({ error: seasonLockedMessage(activity.season) }, { status: 403 });
   }
 
   await db.delete(activities).where(and(eq(activities.id, activityId), eq(activities.userId, session.id)));

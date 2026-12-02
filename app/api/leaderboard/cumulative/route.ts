@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { activities, users } from "@/lib/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { getSession } from "@/lib/auth";
+import { freezeStartDate, getFreezeContext, visibleTo } from "@/lib/freeze";
 
 const MONTH_NAMES = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -13,6 +15,11 @@ export async function GET(request: Request) {
   const season = parseInt(
     url.searchParams.get("season") || String(new Date().getFullYear())
   );
+
+  const session = await getSession();
+  const ctx = await getFreezeContext();
+  const frozen = ctx.isFrozen(season);
+  const hiddenFrom = freezeStartDate(season);
 
   const allUsers = await db
     .select({ id: users.id, name: users.name, color: users.color })
@@ -28,7 +35,7 @@ export async function GET(request: Request) {
       ),
     })
     .from(activities)
-    .where(eq(activities.season, season))
+    .where(and(eq(activities.season, season), visibleTo(session?.id)))
     .groupBy(activities.userId, activities.activityDate)
     .orderBy(activities.activityDate);
 
@@ -75,6 +82,11 @@ export async function GET(request: Request) {
       }
     } else {
       for (const u of allUsers) {
+        // Sealed December: other farmers' lines stop at Nov 30
+        if (frozen && dateStr >= hiddenFrom && u.id !== session?.id) {
+          row[u.name] = null;
+          continue;
+        }
         const dayPts = lookup.get(u.id)?.get(dateStr) ?? 0;
         const prev = cumulative.get(u.id)!;
         const cum = Math.round((prev + dayPts) * 100) / 100;
@@ -92,6 +104,7 @@ export async function GET(request: Request) {
     data,
     totalDays: data.length,
     decStartIndex,
+    frozen,
     users: allUsers.map((u) => ({ name: u.name, color: u.color })),
   });
 }

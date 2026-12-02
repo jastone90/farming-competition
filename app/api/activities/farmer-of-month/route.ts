@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { activities, users } from "@/lib/db/schema";
 import { sql, eq } from "drizzle-orm";
+import { publiclyVisible } from "@/lib/freeze";
 
 export async function GET() {
   const now = new Date();
@@ -22,7 +23,8 @@ export async function GET() {
     .from(activities)
     .innerJoin(users, eq(activities.userId, users.id))
     .where(
-      sql`${activities.activityDate} >= ${firstDay} AND ${activities.activityDate} <= ${lastDay}`
+      // A sealed December has no public rows, so it gets no Farmer of the Month until the reveal
+      sql`${activities.activityDate} >= ${firstDay} AND ${activities.activityDate} <= ${lastDay} AND ${publiclyVisible()}`
     )
     .groupBy(activities.userId)
     .orderBy(sql`sum(${activities.modifiedPoints}) desc`)

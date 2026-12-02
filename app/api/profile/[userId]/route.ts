@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { activities, users, seasons } from "@/lib/db/schema";
-import { sql, desc, eq } from "drizzle-orm";
+import { sql, desc, eq, and } from "drizzle-orm";
+import { getSession } from "@/lib/auth";
+import { freezeStartDate, frozenThroughDate, getFreezeContext, visibleTo } from "@/lib/freeze";
 
 export async function GET(
   request: Request,
@@ -22,6 +24,15 @@ export async function GET(
   if (!user) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
+
+  // Sealed December: someone else's profile only shows activities before Dec 1
+  // of a sealed season; your own profile shows everything (see lib/freeze.ts).
+  const session = await getSession();
+  const ctx = await getFreezeContext();
+  const vis = visibleTo(session?.id);
+  const isOwnProfile = session?.id === userId;
+  const currentYear = new Date().getFullYear();
+  const sealedDecember = !isOwnProfile && ctx.isFrozen(currentYear);
 
   const url = new URL(request.url);
   const seasonParam = url.searchParams.get("season");
@@ -49,7 +60,7 @@ export async function GET(
         totalPoundsLifted: sql<number>`COALESCE(SUM(${activities.poundsLifted}), 0)`.as("totalPoundsLifted"),
       })
       .from(activities)
-      .where(eq(activities.userId, userId))
+      .where(and(eq(activities.userId, userId), vis))
       .get(),
 
     // Best single activity
@@ -62,7 +73,7 @@ export async function GET(
         season: activities.season,
       })
       .from(activities)
-      .where(eq(activities.userId, userId))
+      .where(and(eq(activities.userId, userId), vis))
       .orderBy(desc(activities.modifiedPoints))
       .limit(1)
       .get(),
@@ -74,7 +85,7 @@ export async function GET(
         points: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("points"),
       })
       .from(activities)
-      .where(eq(activities.userId, userId))
+      .where(and(eq(activities.userId, userId), vis))
       .groupBy(activities.season)
       .orderBy(desc(sql`points`))
       .limit(1)
@@ -87,7 +98,7 @@ export async function GET(
         points: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("points"),
       })
       .from(activities)
-      .where(eq(activities.userId, userId))
+      .where(and(eq(activities.userId, userId), vis))
       .groupBy(sql`substr(${activities.activityDate}, 1, 7)`)
       .orderBy(desc(sql`points`))
       .limit(1)
@@ -101,7 +112,7 @@ export async function GET(
         points: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("points"),
       })
       .from(activities)
-      .where(eq(activities.userId, userId))
+      .where(and(eq(activities.userId, userId), vis))
       .groupBy(activities.type)
       .orderBy(desc(sql`points`)),
 
@@ -113,7 +124,7 @@ export async function GET(
         count: sql<number>`COUNT(${activities.id})`.as("count"),
       })
       .from(activities)
-      .where(sql`${activities.userId} = ${userId} AND ${activities.season} = ${trendSeason}`)
+      .where(sql`${activities.userId} = ${userId} AND ${activities.season} = ${trendSeason} AND ${vis}`)
       .groupBy(sql`substr(${activities.activityDate}, 1, 7)`)
       .orderBy(sql`month`),
 
@@ -128,6 +139,7 @@ export async function GET(
         elevation: sql<number>`COALESCE(SUM(${activities.elevationGainFeet}), 0)`.as("elevation"),
       })
       .from(activities)
+      .where(vis)
       .groupBy(activities.userId, activities.season),
 
     // All seasons
@@ -140,7 +152,7 @@ export async function GET(
         season: activities.season,
       })
       .from(activities)
-      .where(eq(activities.userId, userId))
+      .where(and(eq(activities.userId, userId), vis))
       .orderBy(activities.activityDate),
   ]);
 
@@ -214,7 +226,7 @@ export async function GET(
     }
 
     // Current week streak (from today backwards)
-    const todayWeek = getISOWeek(new Date().toISOString().slice(0, 10));
+    const todayWeek = getISOWeek(sealedDecember ? frozenThroughDate(currentYear) : new Date().toISOString().slice(0, 10));
     const todayWeekNum = weekToNumber(todayWeek);
     if (uniqueWeeks.length > 0) {
       const lastWeekNum = weekToNumber(uniqueWeeks[uniqueWeeks.length - 1]);
@@ -264,7 +276,7 @@ export async function GET(
     }
 
     // Current day streak
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sealedDecember ? frozenThroughDate(currentYear) : new Date().toISOString().slice(0, 10);
     if (uniqueDates.length > 0) {
       const last = uniqueDates[uniqueDates.length - 1];
       const daysSinceLast = Math.round((new Date(today).getTime() - new Date(last).getTime()) / 86400000);
@@ -305,7 +317,8 @@ export async function GET(
     .map((yr) => {
       const seasonUsers = (pointsBySeason.get(yr) || []).sort((a, b) => b.points - a.points);
       const userEntry = seasonUsers.find((u) => u.userId === userId);
-      const rank = seasonUsers.findIndex((u) => u.userId === userId) + 1;
+      const sealed = ctx.isFrozen(yr);
+      const rank = sealed ? null : seasonUsers.findIndex((u) => u.userId === userId) + 1;
       const seasonInfo = seasonMap.get(yr);
       return {
         season: yr,
@@ -314,7 +327,7 @@ export async function GET(
         miles: userEntry?.miles ?? 0,
         elevation: userEntry?.elevation ?? 0,
         rank,
-        isChampion: seasonInfo?.championUserId === userId || (rank === 1 && yr < new Date().getFullYear()),
+        isChampion: !sealed && (seasonInfo?.championUserId === userId || (rank === 1 && yr < currentYear)),
       };
     });
 
@@ -330,7 +343,7 @@ export async function GET(
       points: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("points"),
     })
     .from(activities)
-    .where(eq(activities.userId, userId))
+    .where(and(eq(activities.userId, userId), vis))
     .groupBy(activities.season, activities.activityDate)
     .orderBy(activities.activityDate);
 
@@ -372,7 +385,8 @@ export async function GET(
     for (const s of chartSeasons) {
       const dateStr = `${s}-${mm}-${dd}`;
       const isFuture = s === currentYearNow && new Date(s, d.getMonth(), d.getDate()) > todayNow;
-      if (isFuture) {
+      const isSealed = !isOwnProfile && ctx.isFrozen(s) && dateStr >= freezeStartDate(s);
+      if (isFuture || isSealed) {
         row[String(s)] = null;
       } else {
         const dayPts = chartLookup.get(s)?.get(dateStr) ?? 0;
@@ -389,6 +403,7 @@ export async function GET(
 
   return NextResponse.json({
     user,
+    sealedDecember,
     allTime: allTimeTotals ?? {
       totalPoints: 0,
       totalActivities: 0,

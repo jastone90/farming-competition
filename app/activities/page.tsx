@@ -15,6 +15,8 @@ interface LeaderboardEntry {
   activityCount: number;
   totalMiles: number;
   totalElevation: number;
+  /** Sealed December: the viewer's own hidden December, only ever sent to them */
+  sealed?: { totalPoints: number; activityCount: number; totalMiles: number; totalElevation: number };
 }
 
 interface ActivityData {
@@ -276,8 +278,10 @@ export default function ActivitiesPage() {
     data: { date: string; [k: string]: string | number | null }[];
     users: { name: string; color: string }[];
     decStartIndex: number;
+    frozen?: boolean;
   } | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [freeze, setFreeze] = useState<{ active: boolean; frozenThrough: string } | null>(null);
   const [recordIds, setRecordIds] = useState<Set<number>>(new Set());
 
   const currentYear = new Date().getFullYear();
@@ -325,7 +329,10 @@ export default function ActivitiesPage() {
       .catch(() => {});
     fetch(`/api/leaderboard?season=${season}`)
       .then((r) => r.json())
-      .then((d) => setLeaderboard(d.leaderboard || []))
+      .then((d) => {
+        setLeaderboard(d.leaderboard || []);
+        setFreeze(d.freeze ?? null);
+      })
       .catch(() => {});
     fetch("/api/auth/session")
       .then((r) => r.json())
@@ -352,6 +359,7 @@ export default function ActivitiesPage() {
     if (!confirm("Delete this activity?")) return;
     const res = await fetch(`/api/activities/${id}`, { method: "DELETE" });
     if (res.ok) loadActivities();
+    else alert((await res.json().catch(() => ({}))).error || "Delete failed");
   }
 
   async function handleBulkDelete() {
@@ -569,6 +577,19 @@ export default function ActivitiesPage() {
         const lbTotalMiles = leaderboard.reduce((s, l) => s + l.totalMiles, 0);
         const lbTotalElevation = leaderboard.reduce((s, l) => s + l.totalElevation, 0);
         return (
+          <>
+          {freeze?.active && (
+            <div className="border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 mb-2 text-xs flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-semibold">🔒 December is sealed.</span>
+              <span className="text-muted-foreground">
+                Standings are frozen at Nov 30. Your own December SFUs are shown only to you, in green. Voting for the
+                reveal opens December 26th.
+              </span>
+              <Link href="/reveal" className="font-semibold text-amber-700 dark:text-amber-400 hover:underline">
+                Reveal Room &rarr;
+              </Link>
+            </div>
+          )}
           <div className="overflow-x-auto border border-border mb-4">
             <table className="w-full text-xs border-collapse">
               <thead>
@@ -611,6 +632,14 @@ export default function ActivitiesPage() {
                       </td>
                       <td className="border border-border px-2 py-1.5 text-right tabular-nums font-bold text-amber-700 dark:text-amber-400">
                         {entry.totalPoints.toFixed(1)}
+                        {entry.sealed && (
+                          <span
+                            className="block text-[10px] font-semibold text-emerald-600 dark:text-emerald-400"
+                            title="Your December so far. Only you can see this until the reveal."
+                          >
+                            +{entry.sealed.totalPoints.toFixed(1)} Dec &rarr; {(entry.totalPoints + entry.sealed.totalPoints).toFixed(1)}
+                          </span>
+                        )}
                       </td>
                       <td className="border border-border px-2 py-1.5 text-right tabular-nums text-muted-foreground">
                         {i === 0 ? "\u2013" : `-${gap.toFixed(1)}`}
@@ -648,6 +677,7 @@ export default function ActivitiesPage() {
               </tfoot>
             </table>
           </div>
+          </>
         );
       })()}
 
@@ -661,6 +691,7 @@ export default function ActivitiesPage() {
             data={cumulative.data}
             users={cumulative.users}
             decStartIndex={cumulative.decStartIndex}
+            frozen={cumulative.frozen}
           />
         </div>
       )}

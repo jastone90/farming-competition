@@ -1,6 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { syncUserActivities } from "@/lib/strava/sync";
 
+// Sealed December lock: tests control which seasons count as revealed
+const freezeState = vi.hoisted(() => ({ revealed: new Set<number>() }));
+vi.mock("@/lib/freeze", () => ({
+  getFreezeContext: async () => ({
+    today: "2026-06-01",
+    isRevealed: (s: number) => freezeState.revealed.has(s),
+    isFrozen: () => false,
+  }),
+}));
+
 vi.mock("@/lib/db", () => {
   const mockDb = {
     select: vi.fn().mockReturnThis(),
@@ -52,9 +62,40 @@ const mockUser = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  freezeState.revealed.clear();
 });
 
 describe("syncUserActivities", () => {
+  it("skips activities in a revealed (locked) season", async () => {
+    freezeState.revealed.add(2026);
+    (ensureFreshTokens as any).mockResolvedValue("fresh_token");
+    (getCurrentEngineVersion as any).mockResolvedValue("1.1");
+    (getStravaActivities as any)
+      .mockResolvedValueOnce([{ id: 300, type: "Run" }])
+      .mockResolvedValueOnce([]);
+    (db.select as any).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue(undefined),
+        }),
+      }),
+    });
+    (mapStravaActivity as any).mockReturnValue({
+      stravaActivityId: "300",
+      title: "Sneaky Dec 24 Run",
+      type: "run",
+      isIndoor: false,
+      activityDate: "2026-12-24",
+      season: 2026,
+      distanceMiles: 5.0,
+    });
+
+    const result = await syncUserActivities(mockUser);
+
+    expect(result.imported).toBe(0);
+    expect(result.skippedTypes).toEqual({ "locked season": 1 });
+    expect(db.insert).not.toHaveBeenCalled();
+  });
   it("throws if token refresh fails", async () => {
     (ensureFreshTokens as any).mockResolvedValue(null);
 

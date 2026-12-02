@@ -9,10 +9,16 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { activities, users } from "@/lib/db/schema";
-import { sql, desc, eq, asc } from "drizzle-orm";
+import { sql, desc, eq, asc, and } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { getFreezeContext, publiclyVisible, seasonRevealedSql } from "@/lib/freeze";
 
 export async function GET() {
+  // Sealed December: records are shared, so they only count public activities
+  // (see lib/freeze.ts). Every query below ANDs in `pub`.
+  const pub = publiclyVisible();
+  const ctx = await getFreezeContext();
+
   const allUsers = await db
     .select({ id: users.id, name: users.name, color: users.color })
     .from(users);
@@ -36,7 +42,7 @@ export async function GET() {
         season: activities.season,
       })
       .from(activities);
-    if (where) query = query.where(where) as typeof query;
+    query = query.where(where ? and(where, pub) : pub) as typeof query;
     return query.orderBy(desc(valueCol)).limit(1).get();
   }
 
@@ -53,7 +59,7 @@ export async function GET() {
         total: aggExpr.as("total"),
       })
       .from(activities);
-    if (where) query = query.where(where) as typeof query;
+    query = query.where(where ? and(where, pub) : pub) as typeof query;
     return query
       .groupBy(activities.userId, activities.season)
       .orderBy(direction === "desc" ? desc(sql`total`) : asc(sql`total`))
@@ -69,6 +75,7 @@ export async function GET() {
         total: aggExpr.as("total"),
       })
       .from(activities)
+      .where(pub)
       .groupBy(activities.season)
       .orderBy(desc(sql`total`))
       .limit(1)
@@ -118,7 +125,7 @@ export async function GET() {
     ),
     topSeasonAggregate(
       sql<number>`SUM(${activities.modifiedPoints})`,
-      { where: sql`${activities.season} < ${new Date().getFullYear()}`, direction: "asc" }
+      { where: sql`${activities.season} < ${new Date().getFullYear()} AND ${seasonRevealedSql(activities.season)}`, direction: "asc" }
     ),
 
     // Monthly records
@@ -129,6 +136,7 @@ export async function GET() {
       total: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("total"),
     })
       .from(activities)
+      .where(pub)
       .groupBy(activities.userId, sql`substr(${activities.activityDate}, 1, 7)`)
       .orderBy(desc(sql`total`))
       .limit(1)
@@ -140,6 +148,7 @@ export async function GET() {
       total: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("total"),
     })
       .from(activities)
+      .where(pub)
       .groupBy(sql`substr(${activities.activityDate}, 1, 7)`)
       .orderBy(desc(sql`total`))
       .limit(1)
@@ -157,6 +166,7 @@ export async function GET() {
       total: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("total"),
     })
       .from(activities)
+      .where(pub)
       .groupBy(activities.activityDate)
       .orderBy(desc(sql`total`))
       .limit(1)
@@ -172,7 +182,7 @@ export async function GET() {
         total: sql<number>`COALESCE(SUM(${activities.modifiedPoints}), 0)`.as("total"),
       })
         .from(activities)
-        .where(sql`substr(${activities.activityDate}, 1, 7) < ${currentMonth}`)
+        .where(sql`substr(${activities.activityDate}, 1, 7) < ${currentMonth} AND ${pub}`)
         .groupBy(sql`substr(${activities.activityDate}, 1, 7)`)
         .orderBy(asc(sql`total`))
         .limit(1)
@@ -188,6 +198,7 @@ export async function GET() {
       date: activities.activityDate,
     })
     .from(activities)
+    .where(pub)
     .orderBy(activities.userId, activities.season, activities.activityDate);
 
   let longestDrought: { userId: number; season: number; days: number; from: string; to: string } | null = null;
@@ -220,11 +231,12 @@ export async function GET() {
       lastDate: sql<string>`MAX(${activities.activityDate})`.as("lastDate"),
     })
     .from(activities)
-    .where(eq(activities.season, currentYear))
+    .where(and(eq(activities.season, currentYear), pub))
     .groupBy(activities.userId);
 
   let activeDrought: { userId: number; days: number; since: string } | null = null;
-  for (const row of lastActivityRows) {
+  // While December is sealed everyone looks idle since Nov 30, so skip it
+  for (const row of ctx.isFrozen(currentYear) ? [] : lastActivityRows) {
     const gap = Math.round((new Date(today).getTime() - new Date(row.lastDate).getTime()) / (1000 * 60 * 60 * 24));
     if (!activeDrought || gap > activeDrought.days) {
       activeDrought = { userId: row.userId, days: gap, since: row.lastDate };

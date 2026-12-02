@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -134,10 +134,12 @@ export const auditLog = sqliteTable("audit_log", {
       "user_create",
       "color_change",
       "strava_sync",
+      "reveal_ready",
+      "season_reveal",
     ],
   }).notNull(),
   entityType: text("entity_type", {
-    enum: ["activity", "amendment", "vote", "user"],
+    enum: ["activity", "amendment", "vote", "user", "season"],
   }).notNull(),
   entityId: integer("entity_id"),
   metadata: text("metadata").notNull().default("{}"),
@@ -153,7 +155,25 @@ export const seasons = sqliteTable("seasons", {
   endDate: text("end_date").notNull(),
   championUserId: integer("champion_user_id").references(() => users.id),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
+  /** Set when the season's sealed December is revealed. Also locks the season. See lib/freeze.ts. */
+  revealedAt: text("revealed_at"),
 });
+
+/** Farmers who have pressed "Ready" in the Reveal Room. See lib/reveal.ts. */
+export const revealReady = sqliteTable(
+  "reveal_ready",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    season: integer("season").notNull(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    readyAt: text("ready_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [uniqueIndex("reveal_ready_season_user").on(t.season, t.userId)]
+);
 
 export type User = typeof users.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
