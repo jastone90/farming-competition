@@ -73,6 +73,19 @@ export const scoringRules = [
     isActive: true,
     effectiveSeason: 2026,
   },
+  // Amendment #23: hiking, from 2027. Added to existing databases on startup (lib/db/migrate.ts).
+  {
+    ruleType: "base_hiking",
+    config: { pointsPerMile: 4 },
+    isActive: true,
+    effectiveSeason: 2027,
+  },
+  {
+    ruleType: "elevation_bonus",
+    config: { pointsPerFoot: 0.016667, activityType: "hiking", outdoorOnly: false },
+    isActive: true,
+    effectiveSeason: 2027,
+  },
 ] as const;
 
 export const engineVersions = [
@@ -104,5 +117,11 @@ export const engineVersions = [
     summary:
       "Kidz multiplier: 2.5\u00d7 points when exercising with a child",
     effectiveDate: "2026-04-03",
+  },
+  {
+    version: "1.5",
+    summary:
+      "Hiking (Amendment #23): 4 SFU/mi + 0.016667 SFU/ft elevation, from the 2027 season",
+    effectiveDate: "2027-01-01",
   },
 ] as const;

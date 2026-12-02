@@ -9,6 +9,7 @@
  *   Cycling:  1 SFU/mile + 1/300 SFU/ft elevation
  *   Swimming: 25 SFU/mile
  *   Weights:  0.5 SFU per haybail (1,000 lbs)
+ *   Hiking (from 2027, Amendment #23): 4 SFU/mile + 0.016667 SFU/ft elevation
  *   Elevation applies to all activities (indoor and outdoor).
  */
 import type { ScoringInput, RuleConfig, BreakdownItem } from "./types";
@@ -45,6 +46,19 @@ export function calculateBaseSwimming(
 ): BreakdownItem | null {
   if (input.type !== "swimming" || !input.distanceMiles) return null;
   const ppm = config.pointsPerMile ?? 25;
+  const points = input.distanceMiles * ppm;
+  return {
+    label: `${input.distanceMiles.toFixed(1)} mi × ${ppm} pt/mi`,
+    points: Math.round(points * 100) / 100,
+  };
+}
+
+export function calculateBaseHiking(
+  input: ScoringInput,
+  config: RuleConfig
+): BreakdownItem | null {
+  if (input.type !== "hiking" || !input.distanceMiles) return null;
+  const ppm = config.pointsPerMile ?? 4;
   const points = input.distanceMiles * ppm;
   return {
     label: `${input.distanceMiles.toFixed(1)} mi × ${ppm} pt/mi`,

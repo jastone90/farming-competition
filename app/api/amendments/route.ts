@@ -46,6 +46,14 @@ export async function POST(request: Request) {
   const now = new Date().toISOString();
   const currentYear = new Date().getFullYear();
 
+  // An amendment applies to this season or next (the form defaults to next once December starts)
+  if (effectiveSeason !== undefined && effectiveSeason !== currentYear && effectiveSeason !== currentYear + 1) {
+    return NextResponse.json(
+      { error: `Season must be ${currentYear} or ${currentYear + 1}` },
+      { status: 400 }
+    );
+  }
+
   const [inserted] = await db
     .insert(amendments)
     .values({

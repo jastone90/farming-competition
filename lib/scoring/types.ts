@@ -3,7 +3,8 @@ export type ActivityType =
   | "ride"
   | "run"
   | "weight_training"
-  | "swimming";
+  | "swimming"
+  | "hiking";
 
 /**
  * All scoring rule types that can exist in the database.
@@ -13,6 +14,7 @@ export type RuleType =
   | "base_biking"
   | "base_running"
   | "base_swimming"
+  | "base_hiking"
   | "elevation_bonus"
   | "handicap"
   | "weight_training"

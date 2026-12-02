@@ -151,11 +151,13 @@ export default function Dashboard() {
           run: { icon: "\uD83C\uDFC3", label: "Running", metric: (b) => `${(b.totalMiles ?? 0).toFixed(0)} mi` },
           weight_training: { icon: "\uD83C\uDFCB\uFE0F", label: "Haybailz", metric: (b) => `${((b.totalPoundsLifted ?? 0) / 1000).toFixed(0)}k lbs` },
           swimming: { icon: "\uD83C\uDFCA", label: "Swimming", metric: (b) => `${(b.totalMiles ?? 0).toFixed(1)} mi` },
+          hiking: { icon: "\uD83E\uDD7E", label: "Hiking", metric: (b) => `${(b.totalMiles ?? 0).toFixed(0)} mi` },
         };
         const indoorTypeConfig: Record<string, { icon: string; label: string; metric: (b: TypeBreakdown) => string }> = {
           ride: { icon: "\uD83D\uDEB4", label: "Riding (Indoor)", metric: (b) => `${(b.totalMiles ?? 0).toFixed(0)} mi` },
           run: { icon: "\uD83C\uDFC3", label: "Running (Indoor)", metric: (b) => `${(b.totalMiles ?? 0).toFixed(0)} mi` },
           swimming: { icon: "\uD83C\uDFCA", label: "Swimming (Indoor)", metric: (b) => `${(b.totalMiles ?? 0).toFixed(1)} mi` },
+          hiking: { icon: "\uD83E\uDD7E", label: "Hiking (Indoor)", metric: (b) => `${(b.totalMiles ?? 0).toFixed(0)} mi` },
         };
 
         const pieColors: Record<string, string> = {
@@ -166,6 +168,8 @@ export default function Dashboard() {
           weight_training: "#F59E0B",
           swimming: "#06B6D4",
           "swimming-indoor": "#67E8F9",
+          hiking: "#A16207",
+          "hiking-indoor": "#D4A373",
         };
         const pieData = merged.map((b) => {
           const cfgMap = (b.isIndoor && b.type !== "weight_training") ? indoorTypeConfig : typeConfig;

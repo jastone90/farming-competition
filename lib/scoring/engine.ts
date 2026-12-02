@@ -14,6 +14,7 @@ import {
   calculateBaseBiking,
   calculateBaseRunning,
   calculateBaseSwimming,
+  calculateBaseHiking,
   calculateElevationBonus,
   calculateWeightTraining,
 } from "./rules";
@@ -75,6 +76,13 @@ export function scoreActivity(
     }
     if (rule.ruleType === "base_swimming") {
       const result = calculateBaseSwimming(input, rule.config);
+      if (result) {
+        breakdown.base = result;
+        basePoints += result.points;
+      }
+    }
+    if (rule.ruleType === "base_hiking") {
+      const result = calculateBaseHiking(input, rule.config);
       if (result) {
         breakdown.base = result;
         basePoints += result.points;

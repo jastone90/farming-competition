@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { describeOpenVote } from "@/lib/amendment-status";
 
 interface AmendmentData {
   id: number;
@@ -31,6 +32,9 @@ export default function AmendmentsPage() {
   const [showPropose, setShowPropose] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  // Which season the amendment applies to. From Dec 1 the year is basically over, so default to next season.
+  const thisYear = new Date().getFullYear();
+  const [proposalSeason, setProposalSeason] = useState(new Date().getMonth() === 11 ? thisYear + 1 : thisYear);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: "approved" | "rejected" } | null>(null);
   const [authed, setAuthed] = useState(false);
@@ -94,7 +98,7 @@ export default function AmendmentsPage() {
     await fetch("/api/amendments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, description }),
+      body: JSON.stringify({ title, description, season: proposalSeason }),
     });
     setTitle("");
     setDescription("");
@@ -168,6 +172,17 @@ export default function AmendmentsPage() {
             rows={2}
             className="w-full border border-input bg-background px-2 py-1 text-xs"
           />
+          <label className="flex items-center gap-2 text-xs">
+            <span className="font-medium">Takes effect:</span>
+            <select
+              value={proposalSeason}
+              onChange={(e) => setProposalSeason(Number(e.target.value))}
+              className="border border-input bg-background px-2 py-1 text-xs"
+            >
+              <option value={thisYear}>{thisYear} season</option>
+              <option value={thisYear + 1}>{thisYear + 1} season</option>
+            </select>
+          </label>
           <div className="flex gap-2">
             <button
               type="submit"
@@ -197,6 +212,12 @@ export default function AmendmentsPage() {
             {voting.map((a, idx) => {
               const hasVoted = currentUserId && a.votes.some((v) => v.userId === currentUserId);
               const yeeCount = a.votes.filter((v) => v.vote === "yee").length;
+              const yeeNeeded = Math.ceil(allUsers.length * 3 / 4);
+              const status = describeOpenVote({
+                yee: yeeCount,
+                needed: yeeNeeded,
+                waitingOn: allUsers.filter((u) => !a.votes.some((v) => v.userId === u.id)).map((u) => u.name),
+              });
               return (
                 <div
                   key={a.id}
@@ -207,7 +228,12 @@ export default function AmendmentsPage() {
                       #{a.number}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold">{a.title}</p>
+                      <p className="text-xs font-semibold">
+                        {a.title}
+                        <span className="ml-2 align-middle whitespace-nowrap text-[10px] font-semibold border border-amber-400/60 text-amber-700 dark:text-amber-400 px-1.5 py-0.5">
+                          {a.season} season
+                        </span>
+                      </p>
                       <p className="text-xs text-muted-foreground mt-0.5">{a.description}</p>
                     </div>
                   </div>
@@ -228,7 +254,9 @@ export default function AmendmentsPage() {
                           </th>
                         ))}
                         <th className="border border-border px-2 py-1 text-center font-semibold">Tally</th>
-                        <th className="border border-border px-2 py-1 text-center font-semibold">{yeeCount}/{Math.ceil(allUsers.length * 3 / 4)}</th>
+                        <th className="border border-border px-2 py-1 text-center font-semibold whitespace-nowrap">
+                          {yeeCount} of {yeeNeeded} Yee needed
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -245,7 +273,7 @@ export default function AmendmentsPage() {
                           <div className="h-2 bg-muted rounded-sm overflow-hidden">
                             <div
                               className="h-full bg-amber-500 rounded-sm"
-                              style={{ width: `${(yeeCount / Math.ceil(allUsers.length * 3 / 4)) * 100}%` }}
+                              style={{ width: `${Math.min(1, yeeCount / yeeNeeded) * 100}%` }}
                             />
                           </div>
                         </td>
@@ -253,6 +281,18 @@ export default function AmendmentsPage() {
                     </tbody>
                   </table>
                   </div>
+                  <p
+                    className={`text-xs mb-2 ${
+                      status.tone === "pass"
+                        ? "text-green-700 dark:text-green-400"
+                        : status.tone === "fail"
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-muted-foreground"
+                    }`}
+                  >
+                    {status.tone === "pass" ? "✅ " : status.tone === "fail" ? "❌ " : "⏳ "}
+                    {status.text}
+                  </p>
                   {currentUserId && !hasVoted && (
                     <div className="flex gap-2">
                       <button
@@ -311,7 +351,8 @@ export default function AmendmentsPage() {
             </thead>
             <tbody>
               {(() => {
-                const sorted = resolved.sort((a, b) => a.number - b.number);
+                // Newest first: latest season on top, highest number first within each season
+                const sorted = [...resolved].sort((a, b) => b.season - a.season || b.number - a.number);
                 let lastSeason: number | null = null;
                 const colCount = 5 + allUsers.length; // #, Title, Status, [users], Tally
                 return sorted.map((a, i) => {

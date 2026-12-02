@@ -1,15 +1,17 @@
 /**
  * Maps Strava API activity objects to the internal format.
  *
- * Only competition-eligible types are mapped (run, ride, swim, weight training).
- * All other Strava types (walk, hike, yoga, CrossFit, etc.) return null and
- * are skipped during import. Unit conversions: meters→miles, meters→feet.
+ * Only competition-eligible types are mapped (run, ride, swim, weight training,
+ * and hike from 2027 per Amendment #23). All other Strava types (walk, yoga,
+ * CrossFit, etc.) return null and are skipped during import.
+ * Unit conversions: meters→miles, meters→feet.
  *
  * @see lib/scoring/types.ts — ActivityType enum
  * @see lib/utils/season.ts — shared season calculation
  */
 import type { ActivityType } from "@/lib/scoring/types";
 import { getSeasonForDate } from "@/lib/utils/season";
+import { HIKING_FIRST_SEASON } from "@/lib/constants";
 
 interface StravaActivity {
   id: number;
@@ -33,6 +35,7 @@ export function mapStravaActivity(strava: StravaActivity) {
     VirtualRun: { type: "run", indoor: true },
     Swim: { type: "swimming" },
     WeightTraining: { type: "weight_training" },
+    Hike: { type: "hiking" },
   };
 
   const mapped = typeMap[strava.type];
@@ -53,6 +56,9 @@ export function mapStravaActivity(strava: StravaActivity) {
   // date portion directly to avoid UTC conversion drift near midnight.
   const activityDate = strava.start_date_local.slice(0, 10);
   const season = getSeasonForDate(activityDate);
+
+  // Hikes only count from 2027 (Amendment #23); earlier ones are skipped like any other unsupported type
+  if (mapped.type === "hiking" && season < HIKING_FIRST_SEASON) return null;
 
   return {
     stravaActivityId: String(strava.id),

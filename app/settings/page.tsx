@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HIKING_RULE_SUMMARY } from "@/lib/constants";
 
 interface UserInfo {
   id: number;
@@ -221,6 +222,10 @@ export default function SettingsPage() {
 
   const weightPer1000 = Number(getRule("weight_training")?.config.pointsPer1000Lbs ?? 0.5);
   const swimPPM = Number(getRule("base_swimming")?.config.pointsPerMile ?? 25);
+  const hikePPM = Number(getRule("base_hiking")?.config.pointsPerMile ?? 4);
+  const hikeElevPPF = Number(
+    elevRules.find((r) => r.config.activityType === "hiking")?.config.pointsPerFoot ?? 0.016667
+  );
 
   const loaded = rules.length > 0;
   const currentVersion = versions.length > 0 ? versions[0].version : "1.0";
@@ -424,6 +429,22 @@ export default function SettingsPage() {
                       ={" "}
                       <span className="font-semibold">
                         {(1 * swimPPM).toFixed(1)} SFUs
+                      </span>
+                    </div>
+                  </div>
+                </ScoringCard>
+
+                {/* Hiking (Amendment #23) */}
+                <ScoringCard title="Hiking">
+                  <FormulaLine label="Distance">× <Val>{hikePPM.toFixed(2)}</Val> pts/mi</FormulaLine>
+                  <FormulaLine label="Elevation">× <Val>{hikeElevPPF}</Val> pts/ft</FormulaLine>
+                  <div className="text-muted-foreground">🎒 {HIKING_RULE_SUMMARY}</div>
+                  <div className="border-t border-border pt-2 mt-1">
+                    <div className="text-muted-foreground mb-0.5">Example: 8 mi, 2,000 ft</div>
+                    <div className="font-mono">
+                      = {(8 * hikePPM).toFixed(1)} + {(2000 * hikeElevPPF).toFixed(1)} ={" "}
+                      <span className="font-semibold">
+                        {(8 * hikePPM + 2000 * hikeElevPPF).toFixed(1)} SFUs
                       </span>
                     </div>
                   </div>

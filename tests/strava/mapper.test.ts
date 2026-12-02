@@ -56,8 +56,20 @@ describe("Strava mapper — type mappings", () => {
     expect(mapStravaActivity(makeStrava({ type: "Walk" }))).toBeNull();
   });
 
-  it("returns null for Hike (unsupported)", () => {
-    expect(mapStravaActivity(makeStrava({ type: "Hike" }))).toBeNull();
+  it("returns null for Hike before 2027 (Amendment #23 starts in 2027)", () => {
+    expect(mapStravaActivity(makeStrava({ type: "Hike" }))).toBeNull(); // 2026-03-15
+    expect(
+      mapStravaActivity(makeStrava({ type: "Hike", start_date_local: "2026-12-31T23:30:00Z" }))
+    ).toBeNull();
+  });
+
+  it("maps Hike → hiking from 2027, including Jan 1", () => {
+    const result = mapStravaActivity(
+      makeStrava({ type: "Hike", start_date_local: "2027-01-01T08:00:00Z", total_elevation_gain: 609.6 }) // 2,000 ft
+    );
+    expect(result).toMatchObject({ type: "hiking", season: 2027, activityDate: "2027-01-01", isIndoor: false });
+    expect(result!.distanceMiles).toBe(10);
+    expect(result!.elevationGainFeet).toBe(2000);
   });
 
   it("returns null for Rowing (unsupported)", () => {
