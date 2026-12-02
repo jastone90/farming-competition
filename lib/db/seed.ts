@@ -2,7 +2,7 @@ import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import * as readline from "readline";
 import * as schema from "./schema";
-import { ensureSchema } from "./migrate";
+import { addHikingRules, ensureSchema } from "./migrate";
 
 const COLOR_PALETTE = [
   "#007AFF", "#34C759", "#FF9500", "#FF3B30",
@@ -270,6 +270,9 @@ async function seed() {
     },
   ]);
   console.log("Seeded scoring engine v1.0");
+
+  // Amendment #23 hiking rules (2027+), after the base rules and engine version
+  await addHikingRules(client);
 
   console.log("\n✅ Seed complete! Run `npm run dev` to start the app.\n");
   client.close();

@@ -11,6 +11,12 @@ describe("getSeasonForDate", () => {
     expect(getSeasonForDate("2026-01-01T00:00:00")).toBe(2026);
   });
 
+  it("returns calendar year for a plain January 1 date in any time zone", () => {
+    // The app passes plain "YYYY-MM-DD"; this used to return the previous year west of UTC
+    expect(getSeasonForDate("2027-01-01")).toBe(2027);
+    expect(getSeasonForDate("2026-01-01")).toBe(2026);
+  });
+
   it("returns calendar year for December 25 (season end)", () => {
     expect(getSeasonForDate("2026-12-25")).toBe(2026);
   });

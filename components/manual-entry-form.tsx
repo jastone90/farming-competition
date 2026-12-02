@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ScoreBreakdown } from "./score-breakdown";
-import { ACTIVITY_TYPE_LABELS } from "@/lib/constants";
+import { ACTIVITY_TYPE_LABELS, HIKING_FIRST_SEASON, HIKING_RULE_SUMMARY } from "@/lib/constants";
 import type { Suggestion } from "@/lib/suggestions";
 
 const activityTypes = Object.entries(ACTIVITY_TYPE_LABELS).map(([value, label]) => ({
@@ -87,6 +87,7 @@ export function ManualEntryForm({ onClose, onSaved }: ManualEntryFormProps) {
         distanceMiles: distance ? parseFloat(distance) : null,
         elevationGainFeet: elevation ? parseFloat(elevation) : null,
         poundsLifted: poundsLifted ? parseFloat(poundsLifted) : null,
+        activityDate: date,
       }),
     });
     if (res.ok) {
@@ -149,6 +150,11 @@ export function ManualEntryForm({ onClose, onSaved }: ManualEntryFormProps) {
                 </option>
               ))}
             </select>
+            {type === "hiking" && (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                🎒 {HIKING_RULE_SUMMARY} Counts from {HIKING_FIRST_SEASON}.
+              </p>
+            )}
           </div>
 
           <div>

@@ -8,6 +8,7 @@ import { getActiveRulesForSeason } from "@/lib/scoring/active-rules";
 import { getSeasonForDate } from "@/lib/utils/season";
 import { logAudit } from "@/lib/audit";
 import { visibleTo, isSeasonRevealed, seasonLockedMessage } from "@/lib/freeze";
+import { HIKING_FIRST_SEASON } from "@/lib/constants";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -83,6 +84,13 @@ export async function POST(request: Request) {
 
   if (await isSeasonRevealed(season)) {
     return NextResponse.json({ error: seasonLockedMessage(season) }, { status: 403 });
+  }
+
+  if (type === "hiking" && season < HIKING_FIRST_SEASON) {
+    return NextResponse.json(
+      { error: `Hiking counts starting in ${HIKING_FIRST_SEASON} (Amendment #23).` },
+      { status: 400 }
+    );
   }
 
   const activeRules = await getActiveRulesForSeason(season);

@@ -7,6 +7,7 @@ const ALL_ACTIVITY_TYPES: ActivityType[] = [
   "run",
   "weight_training",
   "swimming",
+  "hiking",
 ];
 
 describe("ACTIVITY_TYPE_LABELS", () => {

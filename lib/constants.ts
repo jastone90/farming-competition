@@ -6,7 +6,16 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   run: "Run",
   weight_training: "Haybailz",
   swimming: "Swim",
+  hiking: "Hike",
 };
+
+/**
+ * Amendment #23: hiking counts from the 2027 season. Earlier hikes can't be logged,
+ * and Strava hikes before then are skipped (see lib/strava/mapper.ts).
+ */
+export const HIKING_FIRST_SEASON = 2027;
+export const HIKING_RULE_SUMMARY =
+  "Amendment #23: you must carry your own backpack with overnight gear (shelter, sleeping system, food, and water).";
 
 /** Chart / badge colors per activity type. */
 export const ACTIVITY_TYPE_COLORS: Record<ActivityType, string> = {
@@ -14,4 +23,5 @@ export const ACTIVITY_TYPE_COLORS: Record<ActivityType, string> = {
   run: "#22C55E",
   swimming: "#06B6D4",
   weight_training: "#F59E0B",
+  hiking: "#A16207",
 };
