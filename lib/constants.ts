@@ -9,6 +9,9 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   hiking: "Hike",
 };
 
+/** Earliest season the app shows. 2021 was reconstructed from photos of the original sheet. */
+export const FIRST_SEASON = 2021;
+
 /**
  * Amendment #23: hiking counts from the 2027 season. Earlier hikes can't be logged,
  * and Strava hikes before then are skipped (see lib/strava/mapper.ts).
