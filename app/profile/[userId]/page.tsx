@@ -21,13 +21,14 @@ import {
   Label,
 } from "recharts";
 
-import { ACTIVITY_TYPE_LABELS, ACTIVITY_TYPE_COLORS } from "@/lib/constants";
+import { ACTIVITY_TYPE_LABELS, ACTIVITY_TYPE_COLORS, FIRST_SEASON } from "@/lib/constants";
 import { MONTH_NAMES, formatMonth, formatDate } from "@/lib/utils";
 
 const TYPE_COLORS: Record<string, string> = ACTIVITY_TYPE_COLORS;
 const TYPE_LABELS: Record<string, string> = ACTIVITY_TYPE_LABELS;
 
 const SEASON_COLORS: Record<number, string> = {
+  2021: "#EAB308",
   2022: "#6366F1",
   2023: "#EC4899",
   2024: "#14B8A6",
@@ -91,8 +92,8 @@ export default function ProfilePage({
   const [error, setError] = useState<string | null>(null);
 
   const seasonOptions = Array.from(
-    { length: currentYear - 2022 + 1 },
-    (_, i) => 2022 + i
+    { length: currentYear - FIRST_SEASON + 1 },
+    (_, i) => FIRST_SEASON + i
   ).reverse();
 
   useEffect(() => {
@@ -423,8 +424,8 @@ export default function ProfilePage({
           <span>Monthly Trends</span>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setSeason((s) => Math.max(2022, s - 1))}
-              disabled={season <= 2022}
+              onClick={() => setSeason((s) => Math.max(FIRST_SEASON, s - 1))}
+              disabled={season <= FIRST_SEASON}
               className="px-1.5 py-0.5 text-xs font-bold border border-border bg-background hover:bg-muted disabled:opacity-30"
             >
               &lt;

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ManualEntryForm } from "@/components/manual-entry-form";
 import { CumulativeChart } from "@/components/cumulative-chart";
-import { ACTIVITY_TYPE_LABELS } from "@/lib/constants";
+import { ACTIVITY_TYPE_LABELS, FIRST_SEASON } from "@/lib/constants";
 
 interface LeaderboardEntry {
   userId: number;
@@ -285,7 +285,7 @@ export default function ActivitiesPage() {
   const [recordIds, setRecordIds] = useState<Set<number>>(new Set());
 
   const currentYear = new Date().getFullYear();
-  const seasonOptions = Array.from({ length: currentYear - 2022 + 1 }, (_, i) => 2022 + i).reverse();
+  const seasonOptions = Array.from({ length: currentYear - FIRST_SEASON + 1 }, (_, i) => FIRST_SEASON + i).reverse();
 
   const users = useMemo(() => {
     return leaderboard
@@ -463,8 +463,8 @@ export default function ActivitiesPage() {
           <h1 className="text-lg font-bold">Activities</h1>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setSeason((s) => Math.max(2022, s - 1))}
-              disabled={season <= 2022}
+              onClick={() => setSeason((s) => Math.max(FIRST_SEASON, s - 1))}
+              disabled={season <= FIRST_SEASON}
               className="px-1.5 py-0.5 text-xs font-bold border border-border bg-background hover:bg-muted disabled:opacity-30"
             >
               &lt;

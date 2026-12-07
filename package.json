@@ -10,6 +10,7 @@
     "lint": "eslint",
     "test": "cd tests && npm test",
     "db:seed": "node --import tsx lib/db/seed.ts",
+    "db:add-2021": "node --import tsx lib/db/add-season-2021.ts",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push"
   },
